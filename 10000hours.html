@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一万小时</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0a;
+    color: #f0f0f0;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 60px 24px 80px;
+  }
+
+  /* ── 顶部计时区 ── */
+  .top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .label {
+    font-size: 11px;
+    letter-spacing: 5px;
+    color: #444;
+    text-transform: uppercase;
+    margin-bottom: 32px;
+  }
+
+  .timer {
+    font-size: clamp(44px, 11vw, 80px);
+    font-weight: 200;
+    letter-spacing: 3px;
+    font-variant-numeric: tabular-nums;
+    color: #e8e8e8;
+    margin-bottom: 8px;
+    line-height: 1;
+  }
+
+  .remaining-label {
+    font-size: 11px;
+    color: #333;
+    letter-spacing: 3px;
+    margin-bottom: 36px;
+  }
+
+  /* ── 总进度条 ── */
+  .total-progress-wrap {
+    width: 100%;
+    margin-bottom: 6px;
+  }
+
+  .total-progress-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #555;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+
+  .total-progress-head .pct { color: #aaa; font-weight: 500; }
+
+  .bar-track {
+    width: 100%;
+    height: 3px;
+    background: #1a1a1a;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #3a3a3a, #888);
+    transition: width 1s linear;
+  }
+
+  .spent-label {
+    font-size: 11px;
+    color: #333;
+    letter-spacing: 1px;
+    text-align: right;
+    margin-top: 5px;
+    margin-bottom: 44px;
+  }
+
+  .spent-label span { color: #666; }
+
+  /* ── 控制按钮 ── */
+  .btn {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    border: 1.5px solid #333;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .btn:hover { border-color: #777; background: #111; }
+  .btn:active { background: #1e1e1e; }
+  .btn svg { width: 22px; height: 22px; fill: #ccc; pointer-events: none; }
+
+  .reset-btn {
+    background: none;
+    border: none;
+    color: #333;
+    font-size: 11px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    padding: 10px;
+    margin-bottom: 60px;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.2s;
+  }
+  .reset-btn:hover { color: #777; }
+
+  /* ── 当前段位 ── */
+  .current-level {
+    width: 100%;
+    max-width: 480px;
+    border: 1px solid #1a1a1a;
+    border-radius: 12px;
+    padding: 20px 20px 16px;
+    margin-bottom: 20px;
+    background: #0e0e0e;
+  }
+
+  .cl-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .cl-badge {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .cl-info { flex: 1; }
+
+  .cl-name {
+    font-size: 15px;
+    font-weight: 500;
+    color: #ddd;
+    margin-bottom: 2px;
+  }
+
+  .cl-range {
+    font-size: 11px;
+    color: #444;
+    letter-spacing: 1px;
+  }
+
+  .cl-lv {
+    font-size: 11px;
+    color: #444;
+    letter-spacing: 2px;
+  }
+
+  .cl-bar-track {
+    width: 100%;
+    height: 2px;
+    background: #1a1a1a;
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+
+  .cl-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: #666;
+    transition: width 1s linear;
+  }
+
+  .cl-bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: #333;
+    letter-spacing: 1px;
+  }
+
+  /* ── 段位列表 ── */
+  .levels-title {
+    width: 100%;
+    max-width: 480px;
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: #333;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  .levels-list {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .level-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    border-radius: 8px;
+    transition: background 0.2s;
+  }
+
+  .level-row.done { background: #0e0e0e; }
+  .level-row.active { background: #111; border: 1px solid #222; }
+  .level-row.locked { opacity: 0.35; }
+
+  .lv-icon { font-size: 16px; width: 24px; text-align: center; flex-shrink: 0; }
+
+  .lv-body { flex: 1; min-width: 0; }
+
+  .lv-name-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 4px;
+  }
+
+  .lv-name {
+    font-size: 13px;
+    color: #888;
+    font-weight: 400;
+  }
+
+  .level-row.done .lv-name { color: #555; }
+  .level-row.active .lv-name { color: #ddd; font-weight: 500; }
+
+  .lv-hours {
+    font-size: 10px;
+    color: #333;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+
+  .level-row.done .lv-hours { color: #3a3a3a; }
+  .level-row.active .lv-hours { color: #555; }
+
+  .lv-mini-track {
+    width: 100%;
+    height: 1px;
+    background: #1a1a1a;
+    border-radius: 1px;
+    overflow: hidden;
+  }
+
+  .lv-mini-fill {
+    height: 100%;
+    border-radius: 1px;
+    background: #444;
+  }
+
+  .level-row.done .lv-mini-fill { background: #2a2a2a; width: 100% !important; }
+
+  .lv-check {
+    font-size: 12px;
+    color: #2a2a2a;
+    flex-shrink: 0;
+    width: 16px;
+    text-align: center;
+  }
+
+  .level-row.done .lv-check { color: #3a3a3a; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="label">一万小时定律</div>
+
+  <div class="timer" id="timer">10000:00:00</div>
+  <div class="remaining-label">剩余</div>
+
+  <div class="total-progress-wrap">
+    <div class="total-progress-head">
+      <span>总进度</span>
+      <span class="pct" id="pct">0.00%</span>
+    </div>
+    <div class="bar-track">
+      <div class="bar-fill" id="totalBar" style="width:0%"></div>
+    </div>
+  </div>
+  <div class="spent-label">已投入 <span id="spent">0</span> 小时</div>
+
+  <button class="btn" id="mainBtn">
+    <svg id="playIcon" viewBox="0 0 24 24"><polygon points="6,3 20,12 6,21"/></svg>
+    <svg id="pauseIcon" viewBox="0 0 24 24" style="display:none">
+      <rect x="5" y="3" width="4" height="18"/><rect x="15" y="3" width="4" height="18"/>
+    </svg>
+  </button>
+  <button class="reset-btn" id="resetBtn">重置</button>
+</div>
+
+<!-- 当前段位 -->
+<div class="current-level" id="currentLevel">
+  <div class="cl-top">
+    <div class="cl-badge" id="clBadge">🌱</div>
+    <div class="cl-info">
+      <div class="cl-name" id="clName">萌芽</div>
+      <div class="cl-range" id="clRange">0 – 50 小时</div>
+    </div>
+    <div class="cl-lv" id="clLv">LV.1</div>
+  </div>
+  <div class="cl-bar-track">
+    <div class="cl-bar-fill" id="clBar" style="width:0%"></div>
+  </div>
+  <div class="cl-bar-label">
+    <span id="clSpentInLv">0h</span>
+    <span id="clNeedInLv">50h</span>
+  </div>
+</div>
+
+<div class="levels-title">段位进程</div>
+
+<div class="levels-list" id="levelsList"></div>
+
+<script>
+(function () {
+  var TOTAL = 10000 * 3600;
+  var KEY = '10kh_v3';
+
+  // 段位定义：[名称, 图标, 起始小时, 结束小时]
+  var LEVELS = [
+    ['萌芽', '🌱',     0,    50],
+    ['启程', '🚶',    50,   200],
+    ['积累', '📚',   200,   500],
+    ['突破', '⚡',   500,  1000],
+    ['熟练', '🎯',  1000,  2000],
+    ['精深', '🔥',  2000,  4000],
+    ['大师', '⭐',  4000,  7000],
+    ['传奇', '👑',  7000, 10000],
+  ];
+
+  var remaining = Number(localStorage.getItem(KEY));
+  if (!remaining || isNaN(remaining)) remaining = TOTAL;
+  var running = false;
+  var iv = null;
+  var lastTime = null;
+
+  function spentHours() {
+    return (TOTAL - remaining) / 3600;
+  }
+
+  function pad(n, len) { return String(Math.floor(Math.max(0, n))).padStart(len, '0'); }
+
+  function render() {
+    var r = Math.max(0, remaining);
+    var h = Math.floor(r / 3600);
+    var m = Math.floor((r % 3600) / 60);
+    var s = Math.floor(r % 60);
+    document.getElementById('timer').textContent =
+      pad(h, 5) + ':' + pad(m, 2) + ':' + pad(s, 2);
+
+    var spent = (TOTAL - r) / 3600;
+    var pct = spent / 100;
+
+    document.getElementById('totalBar').style.width = pct + '%';
+    document.getElementById('pct').textContent = pct.toFixed(2) + '%';
+    document.getElementById('spent').textContent = Math.floor(spent);
+
+    // 当前段位
+    var lvIdx = 0;
+    for (var i = LEVELS.length - 1; i >= 0; i--) {
+      if (spent >= LEVELS[i][2]) { lvIdx = i; break; }
+    }
+    var lv = LEVELS[lvIdx];
+    var lvSpent = Math.max(0, spent - lv[2]);
+    var lvTotal = lv[3] - lv[2];
+    var lvPct = Math.min(100, lvSpent / lvTotal * 100);
+
+    document.getElementById('clBadge').textContent = lv[1];
+    document.getElementById('clName').textContent = lv[0];
+    document.getElementById('clRange').textContent = lv[2] + ' – ' + lv[3] + ' 小时';
+    document.getElementById('clLv').textContent = 'LV.' + (lvIdx + 1);
+    document.getElementById('clBar').style.width = lvPct + '%';
+    document.getElementById('clSpentInLv').textContent = lvSpent.toFixed(1) + 'h';
+    document.getElementById('clNeedInLv').textContent = lvTotal + 'h';
+
+    // 段位列表
+    var list = document.getElementById('levelsList');
+    list.innerHTML = '';
+    for (var j = 0; j < LEVELS.length; j++) {
+      var l = LEVELS[j];
+      var isDone = spent >= l[3];
+      var isActive = j === lvIdx && !isDone;
+      var isLocked = !isDone && !isActive;
+
+      var rowClass = isDone ? 'done' : isActive ? 'active' : 'locked';
+      var miniW = isDone ? 100 : isActive ? lvPct : 0;
+
+      var row = document.createElement('div');
+      row.className = 'level-row ' + rowClass;
+      row.innerHTML =
+        '<div class="lv-icon">' + l[1] + '</div>' +
+        '<div class="lv-body">' +
+          '<div class="lv-name-row">' +
+            '<span class="lv-name">LV.' + (j+1) + ' ' + l[0] + '</span>' +
+            '<span class="lv-hours">' + l[2] + ' – ' + l[3] + 'h</span>' +
+          '</div>' +
+          '<div class="lv-mini-track">' +
+            '<div class="lv-mini-fill" style="width:' + miniW + '%"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="lv-check">' + (isDone ? '✓' : '') + '</div>';
+      list.appendChild(row);
+    }
+  }
+
+  function tick() {
+    var now = Date.now();
+    if (lastTime !== null) {
+      remaining -= (now - lastTime) / 1000;
+      if (remaining <= 0) {
+        remaining = 0;
+        localStorage.setItem(KEY, 0);
+        render();
+        doStop();
+        return;
+      }
+      localStorage.setItem(KEY, remaining);
+    }
+    lastTime = now;
+    render();
+  }
+
+  function doStart() {
+    running = true;
+    lastTime = null;
+    document.getElementById('playIcon').style.display = 'none';
+    document.getElementById('pauseIcon').style.display = 'block';
+    iv = setInterval(tick, 1000);
+    tick();
+  }
+
+  function doStop() {
+    running = false;
+    clearInterval(iv); iv = null;
+    document.getElementById('playIcon').style.display = 'block';
+    document.getElementById('pauseIcon').style.display = 'none';
+  }
+
+  document.getElementById('mainBtn').addEventListener('click', function () {
+    if (remaining <= 0) return;
+    running ? doStop() : doStart();
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    if (confirm('重置为一万小时？')) {
+      doStop();
+      remaining = TOTAL;
+      localStorage.setItem(KEY, remaining);
+      render();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
